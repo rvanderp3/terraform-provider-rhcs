@@ -1,0 +1,8 @@
+#!/bin/sh
+# Copyright Red Hat
+# SPDX-License-Identifier: Apache-2.0
+# Test double: records argv and exits with $FAKE_TF_EXIT.
+echo "args: $*" >> "${FAKE_TF_LOG}"
+echo "rc: $TF_CLI_CONFIG_FILE" >> "${FAKE_TF_LOG}"
+[ -n "${FAKE_TF_STDOUT}" ] && cat "${FAKE_TF_STDOUT}"
+exit "${FAKE_TF_EXIT:-0}"
