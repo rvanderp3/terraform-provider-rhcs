@@ -307,6 +307,24 @@ e2e_test: $(GINKGO) install
 coverage-changed-files:
 	./hack/coverage-changed-files.sh
 
+.PHONY: conformance
+conformance:
+	go run ./conformance/cmd/conformance run --tier=1 --provider local --out bin/conformance
+
+.PHONY: conformance-version
+conformance-version:
+	@test -n "$(VERSION)" || (echo "VERSION is required, e.g. make conformance-version VERSION=1.7.14" >&2; exit 2)
+	go run ./conformance/cmd/conformance run --tier=1 --provider registry --version "$(VERSION)" --out bin/conformance
+
+.PHONY: conformance-baseline
+conformance-baseline:
+	@test -n "$(VERSION)" || (echo "VERSION is required, e.g. make conformance-baseline VERSION=1.7.14" >&2; exit 2)
+	go run ./conformance/cmd/conformance baseline --version "$(VERSION)" --cases conformance/cases
+
+.PHONY: conformance-report
+conformance-report:
+	go run ./conformance/cmd/conformance report --in bin/conformance/results.json --format markdown
+
 .PHONY: check-conformance-corpus
 check-conformance-corpus:
 	./hack/check-conformance-corpus.sh verify

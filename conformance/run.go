@@ -4,6 +4,7 @@
 package conformance
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -220,14 +221,11 @@ func terraformVersion(cfg Config) string {
 	if err != nil {
 		return ""
 	}
-	if idx := strings.Index(out, `"terraform_version"`); idx >= 0 {
-		rest := out[idx+len(`"terraform_version"`):]
-		if start := strings.Index(rest, `"`); start >= 0 {
-			rest = rest[start+1:]
-			if end := strings.Index(rest, `"`); end > 0 {
-				return rest[:end]
-			}
-		}
+	var parsed struct {
+		TerraformVersion string `json:"terraform_version"`
 	}
-	return ""
+	if err := json.Unmarshal([]byte(out), &parsed); err != nil {
+		return ""
+	}
+	return parsed.TerraformVersion
 }

@@ -1,0 +1,6 @@
+# Provider versions the compatibility gate compares against.
+# Latest patch of each of the last three minors. Bump when a minor ships.
+versions:
+  - "1.5.1"
+  - "1.6.9"
+  - "1.7.14"

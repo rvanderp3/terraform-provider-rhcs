@@ -1,0 +1,9 @@
+# Resolve released provider versions from the image-local mirror only.
+# Do not add `direct {}` here: with it present Terraform falls through to the
+# registry for this provider instead of using the mirror, which breaks offline
+# runs.
+provider_installation {
+  filesystem_mirror {
+    path = "/opt/tf-mirror"
+  }
+}
