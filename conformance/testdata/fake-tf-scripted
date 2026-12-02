@@ -11,6 +11,7 @@ case "$cmd" in
     exit 0
     ;;
   plan)
+    [ -n "${FAKE_TF_STDOUT}" ] && cat "${FAKE_TF_STDOUT}"
     exit "${FAKE_TF_PLAN_EXIT:-0}"
     ;;
   apply)

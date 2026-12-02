@@ -3,3 +3,7 @@ e1d7a404345eb503e3d3ad4380728510ae813b1c7b94f92634add942ecce6c25  conformance/ca
 32e2a30c7612c81ec6c7328181a90bb74f4318fedd702fdf55f480887ff545a1  conformance/cases/hcp-autoscaler/cluster.json
 d6f93d81028ab9ded9a22927d1237ee1fbe3a488c5b5633a16a2a8cc852d00e8  conformance/cases/hcp-autoscaler/create.yaml
 49ea8e3957d5df8f9383d26acf2f1e50f9628c51a7e17026b1ceb8ab31498ce0  conformance/cases/hcp-autoscaler/update-provision-time.yaml
+351def9f67d5c0298607f55d59e1f313c52835bd289b36fcc2e7da640f47c2d2  conformance/corpus/hcp-autoscaler/create/1.7.14/requests.json
+012d41a881a19eae9b814dff9365ce180e853833325fc3a716a55af8c4bb7500  conformance/corpus/hcp-autoscaler/create/1.7.14/state.json
+b76eca60f2b3f699a910edaf3cb62b43da158890a9fbdb6a40921bd66ca7ca12  conformance/corpus/hcp-autoscaler/update-provision-time/1.7.14/requests.json
+91b02bb82359d831f2681dcf382573be35de4274cce9f1f06a1975050595e133  conformance/corpus/hcp-autoscaler/update-provision-time/1.7.14/state.json

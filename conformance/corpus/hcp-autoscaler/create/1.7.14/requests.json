@@ -1,0 +1,19 @@
+{
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/api/clusters_mgmt/v1/clusters/123",
+      "body": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/clusters_mgmt/v1/clusters/123/autoscaler",
+      "body": "n9EmAcKlx7NrGkn8TpeB/uk/rVfovOBVrcGh0iN1wuA="
+    },
+    {
+      "method": "GET",
+      "path": "/api/clusters_mgmt/v1/clusters/123/autoscaler",
+      "body": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
+    }
+  ]
+}

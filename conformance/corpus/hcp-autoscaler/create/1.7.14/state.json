@@ -1,0 +1,30 @@
+{
+  "version": 4,
+  "terraform_version": "1.17.2",
+  "serial": 1,
+  "lineage": "51ab7783-024a-07db-4aa6-4820c4cfa24a",
+  "outputs": {},
+  "resources": [
+    {
+      "mode": "managed",
+      "type": "rhcs_hcp_cluster_autoscaler",
+      "name": "this",
+      "provider": "provider[\"registry.terraform.io/terraform-redhat/rhcs\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "cluster": "123",
+            "max_node_provision_time": "1h",
+            "max_pod_grace_period": 1,
+            "pod_priority_threshold": -10,
+            "resource_limits": null
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0
+        }
+      ]
+    }
+  ],
+  "check_results": null
+}

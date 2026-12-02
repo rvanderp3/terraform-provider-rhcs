@@ -6,8 +6,6 @@ package conformance
 import (
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 )
@@ -21,6 +19,8 @@ type Config struct {
 	OutDir          string
 	ProviderVersion string
 	TerraformBin    string
+
+	CorpusDir string
 
 	OCMURL    string
 	OCMToken  string
@@ -79,29 +79,11 @@ func RunCase(cfg Config, c Case) Result {
 		return finish(Skip, "")
 	}
 
-	baseDir := filepath.Dir(c.SourcePath)
-	stub, err := StartStub(c.Fixtures, baseDir)
+	stub, runner, _, cleanup, err := setupCase(cfg, c)
 	if err != nil {
 		return finish(Fail, err.Error())
 	}
-	defer stub.Close()
-
-	dir, err := os.MkdirTemp("", "conformance-case-*")
-	if err != nil {
-		return finish(Fail, err.Error())
-	}
-	defer os.RemoveAll(dir)
-
-	runner, err := runnerFor(cfg, dir, stub)
-	if err != nil {
-		return finish(Fail, err.Error())
-	}
-	if err := runner.WriteConfig(mainTF(cfg.Source, stub), c.HCL); err != nil {
-		return finish(Fail, err.Error())
-	}
-	if _, err := runner.Init(false); err != nil {
-		return finish(Fail, err.Error())
-	}
+	defer cleanup()
 
 	for _, step := range c.Steps {
 		if reason := step.SkipIf.reason(result.ProviderVersion); reason != "" {

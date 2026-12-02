@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/terraform-redhat/terraform-provider-rhcs/conformance"
 )
@@ -31,6 +32,10 @@ func runMain(args []string, stdout, stderr io.Writer) int {
 		return cmdSchema(args[1:], stdout, stderr)
 	case "report":
 		return cmdReport(args[1:], stdout, stderr)
+	case "baseline":
+		return cmdBaseline(args[1:], stdout, stderr)
+	case "upgrade":
+		return cmdUpgrade(args[1:], stdout, stderr)
 	default:
 		return usage(stderr)
 	}
@@ -44,6 +49,8 @@ commands:
             [--case ID] [--out DIR] [--terraform BIN]
   schema    --baseline V --candidate local|V [--out DIR]
   report    --in results.json [--format json|junit|markdown]
+  baseline  --version V [--cases DIR] [--corpus DIR]
+  upgrade   --from V [--candidate local|V] [--cases DIR] [--corpus DIR] [--out DIR]
 
 exit codes: 0 all pass/skip/no-baseline, 1 any failure or drift, 2 usage error
 `)
@@ -235,6 +242,76 @@ func cmdReport(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return verdictCode(report)
+}
+
+func cmdBaseline(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("baseline", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	version := fs.String("version", "", "released provider version to record")
+	cases := fs.String("cases", "conformance/cases", "case directory")
+	corpus := fs.String("corpus", "conformance/corpus", "corpus directory")
+	only := fs.String("case", "", "record only this case id")
+	out := fs.String("out", "", "write reports here")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *version == "" {
+		fmt.Fprintln(stderr, "baseline requires --version")
+		return 2
+	}
+	report, err := conformance.Baseline(conformance.Config{
+		CasesDir:  *cases,
+		CorpusDir: *corpus,
+		Only:      *only,
+		Tier:      1,
+	}, *version)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	if err := writeReports(report, *out, stdout); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return verdictCode(report)
+}
+
+func cmdUpgrade(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("upgrade", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	from := fs.String("from", "", "baseline version to upgrade from")
+	candidate := fs.String("candidate", "local", "candidate source: local or a version")
+	cases := fs.String("cases", "conformance/cases", "case directory")
+	corpus := fs.String("corpus", "conformance/corpus", "corpus directory")
+	only := fs.String("case", "", "check only this case id")
+	out := fs.String("out", "", "write reports here")
+	tfBin := fs.String("terraform", "", "terraform binary (default: from PATH)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *from == "" {
+		fmt.Fprintln(stderr, "upgrade requires --from")
+		return 2
+	}
+	src := conformance.Source{Kind: conformance.Registry, Version: *candidate}
+	if *candidate == "local" {
+		src = conformance.Source{Kind: conformance.Local}
+	}
+	results := conformance.Upgrade(conformance.Config{
+		CasesDir:        *cases,
+		CorpusDir:       *corpus,
+		Source:          src,
+		Tier:            1,
+		Only:            *only,
+		ProviderVersion: src.Label(),
+		TerraformBin:    *tfBin,
+	}, *from)
+	report := conformance.Report{ProviderVersion: src.Label(), Started: time.Now().UTC(), Results: results}
+	if err := writeReports(report, *out, stdout); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
