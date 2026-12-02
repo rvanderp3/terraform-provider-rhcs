@@ -26,10 +26,10 @@
 - **Unmatched OCM request** (provider calls an endpoint the case did not declare): must fail the case with the recorded request shown, never hang or pass by accident.
 - **Exit-code conflation** (`terraform plan -detailed-exitcode`: 0 clean, 1 error, 2 churn): treating 2 as an error, or 1 as drift, makes the breakage gate lie in both directions.
 - **Version gating** (a case whose `since` is newer than the provider under test): must report `skip` with a reason, never `fail`.
-- **Stale fixture/cassette vs real drift** (refresh of a committed state returns 404 or an unrecognised body): must be `drift-suspected` with the record date, not a silent clean plan.
+- **Stale fixture/cassette versus real drift** (refresh of a committed state returns 404 or an unrecognised body): must be `drift-suspected` with the record date, not a silent clean plan.
 - **Provider crash** (non-zero exit, no plan JSON on stdout): must be `fail` with captured logs, not a panic in the report writer.
 - **Volatile attribute churn** (a live cluster's computed fields change on every refresh): must report `volatile`, not drift, or the monitor is muted within a month.
-- **Dev build labelled as a release** (`make install` writes `0.0.2` regardless of tree): a local run must be `dev` and never skipped by `since`, or every dev run silently tests nothing.
+- **Dev build labeled as a release** (`make install` writes `0.0.2` regardless of tree): a local run must be `dev` and never skipped by `since`, or every dev run silently tests nothing.
 
 ---
 
@@ -276,7 +276,7 @@ func TestStubBodyFromFileIsResolvedUnderBaseDir(t *testing.T) { /* Respond.Body 
 
 ```go
 func TestMatchRequestIsSubset(t *testing.T) {
-    // body {"a":1,"b":{"c":2,"d":3}} vs want {"b":{"c":2}} => nil
+    // body {"a":1,"b":{"c":2,"d":3}} versus want {"b":{"c":2}} => nil
     // want {"b":{"c":9}} => error containing "b.c"
 }
 func TestMatchRequestReportsMissingPath(t *testing.T) { /* error contains the missing path and the actual body */ }
@@ -357,10 +357,10 @@ Normalisation drops `description`, sorts keys, and flattens nested `block`/`attr
 
 ```go
 func TestDiffClassifiesAllSixKinds(t *testing.T) {
-    // base vs next fixtures contain one instance of each kind
+    // base versus next fixtures contain one instance of each kind
     // map Kind -> count, assert each == 1
 }
-func TestBreakingTruthTable(t *testing.T) { /* table test over the six kinds, required false->true vs true->false */ }
+func TestBreakingTruthTable(t *testing.T) { /* table test over the six kinds, required false->true versus true->false */ }
 func TestNormalizeIgnoresDescriptionsAndOrder(t *testing.T) { /* same schema, different description/order => empty diff */ }
 ```
 
@@ -374,7 +374,7 @@ func TestNormalizeIgnoresDescriptionsAndOrder(t *testing.T) { /* same schema, di
 
 ---
 
-### Task 8: Case execution (tier 1, end to end)
+### Task 8: Case execution (tier-1, end to end)
 
 **Files:**
 - Create: `conformance/run.go`, `conformance/run_test.go`

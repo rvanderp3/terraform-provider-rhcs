@@ -49,7 +49,7 @@ Preventing breakage of existing configurations is the primary goal. Everything e
 - **No secrets in the repo.** Cassettes must be redacted before commit (gitleaks runs in pre-commit and in `make pre-push-checks`).
 - **CI placement is cross-repo.** Periodic job config lives in `openshift/release`; Konflux config in `.tekton/`. Wiring the schedule is a separate PR and is not a blocker for local tiers.
 - **Terraform version skew.** `terraform providers schema -json` output shape varies by Terraform version. The image pins one Terraform version used for schema dumps across all provider versions.
-- **Dev builds do not carry a usable version.** `make install` writes the plugin under version `0.0.2` regardless of the tree it was built from, so a local build is indistinguishable from an ancient release. Local runs are labelled `dev` and `dev` is treated as newer than every version in the matrix: `since` and `skip_if` never skip a dev run.
+- **Dev builds do not carry a usable version.** `make install` writes the plugin under version `0.0.2` regardless of the tree it was built from, so a local build is indistinguishable from an ancient release. Local runs are labeled `dev` and `dev` is treated as newer than every version in the matrix: `since` and `skip_if` never skip a dev run.
 
 ## 4. Approaches considered
 
@@ -167,11 +167,11 @@ Rules the builder must honour:
 
 - **T3, scheduled:** refresh committed state fixtures against live OCM read-only; only changes inside a case's `drift_paths` count as drift. Attribute churn outside those paths (computed fields, cluster `state`, version after an upgrade, console URL, timestamps, node counts) is reported as `volatile` and does not alert, because otherwise the monitor is noisy by construction and gets muted.
 - **Cassette re-record, on the T4 schedule:** re-record during the periodic tier-4 run (that is where real side effects and teardown live) and diff against the committed cassettes. Payload differences are OCM drift even when no provider changed. Committed cassettes carry `recorded: <date>` and `ocm: <endpoint>` headers; T2 fails a cassette older than the configured age and prints the re-record command, so staleness is loud.
-- **T0 vs latest release, scheduled:** schema drift between the last two published versions.
+- **T0 versus latest release, scheduled:** schema drift between the last two published versions.
 
 ### 5.6 Honesty rules (how the framework avoids lying)
 
-- A case is only "verified" at tier ≥ 3. T1 green means the mapping is right, not that OCM honours the field. T1 still counts as *executed* evidence for mapping cases in a `/verified` comment, labelled as such — it is the mechanical replacement, not the acceptance proof.
+- A case is only "verified" at tier ≥ 3. T1 green means the mapping is right, not that OCM honours the field. T1 still counts as *executed* evidence for mapping cases in a `/verified` comment, labeled as such — it is the mechanical replacement, not the acceptance proof.
 - Every result row carries: case id, tier reached, provider version, terraform version, duration, verdict, skip reason, and — for any non-empty plan at T2/T3 — the cassette record date and a request-path diff, so the report can say `drift-suspected` (same requests, different responses) versus `provider-changed` (requests moved) instead of leaving a human to bisect.
 - A skipped case with no reason is a failure of the framework, not a pass.
 - The report never aggregates away the tier: "12 verified / 4 mapped-only / 1 skipped" is a valid summary; "17 passed" is not.

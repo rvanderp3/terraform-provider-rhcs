@@ -12,7 +12,7 @@ Offline-first verification and drift monitoring for the RHCS Terraform provider.
 | 3 | Live read-only | OCM token + a real cluster id | minutes | OCM accepts and returns the fields; real API drift |
 | 4 | Live cluster | CI profile cluster | tens of minutes | end-to-end apply/destroy; the e2e residual |
 
-A case is only **verified** at tier 3 or above. Tier 1 green means the Terraform→request mapping is right, not that OCM honours the field; reports call that **mapped-only** and never aggregate the two.
+A case is only **verified** at tier 3 or above. tier-1 green means the Terraform→request mapping is right, not that OCM honours the field; reports call that **mapped-only** and never aggregate the two.
 
 ## Commands
 
@@ -27,7 +27,7 @@ make check-conformance-corpus                 # part of make pre-push-checks
 podman run --rm -v "$PWD:/src:Z" conformance:test run --tier=1 --cases /opt/conformance/cases --provider registry --version 1.7.14
 ```
 
-Local runs use `dev_overrides` against the build `make install` writes, and are labelled `dev`; `dev` is never skipped by `since` or `skip_if`.
+Local runs use `dev_overrides` against the build `make install` writes, and are labeled `dev`; `dev` is never skipped by `since` or `skip_if`.
 
 Tier 3 and 4 need credentials:
 
