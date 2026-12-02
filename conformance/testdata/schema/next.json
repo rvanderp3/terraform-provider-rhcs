@@ -1,0 +1,23 @@
+{
+  "format_version": "1.0",
+  "provider_schemas": {
+    "registry.terraform.io/terraform-redhat/rhcs": {
+      "resource_schemas": {
+        "rhcs_hcp_cluster_autoscaler": {
+          "version": 0,
+          "block": {
+            "attributes": {
+              "cluster": {"type": "string", "required": true, "description": "cluster id changed"},
+              "max_nodes_total": {"type": "number", "optional": true, "description": "cap"},
+              "new_field": {"type": "string", "optional": true},
+              "count_field": {"type": "string", "optional": true},
+              "scale_down_enabled": {"type": "bool", "optional": true, "default": true},
+              "region": {"type": "string", "required": true},
+              "scale_down": {"type": ["list", "object"], "optional": true}
+            }
+          }
+        }
+      }
+    }
+  }
+}
