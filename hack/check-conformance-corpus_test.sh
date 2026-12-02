@@ -46,4 +46,9 @@ if CORPUS_ROOT="$tmp" "$script" verify >"$tmp/out" 2>&1; then
   fail "verify accepted a removed case"
 fi
 
+# The gate runs from git hooks, where GIT_DIR is set; it must not depend on it.
+if ! ( cd "$here/.." && GIT_DIR=/nonexistent "$script" verify >/dev/null 2>&1 ); then
+  fail "verify depends on GIT_DIR or the working directory"
+fi
+
 echo "ok"
