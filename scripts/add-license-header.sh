@@ -59,5 +59,7 @@ else
         -ignore "**/vendor/**" \
         -ignore "**/mock_*.go" \
         -ignore "examples/**" \
+        -ignore "bin/**" \
+        -ignore "**/bin/**" \
         .
 fi
