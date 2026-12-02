@@ -20,7 +20,11 @@ type Config struct {
 	ProviderVersion string
 	TerraformBin    string
 
-	CorpusDir string
+	CorpusDir   string
+	GinkgoBin   string
+	E2EDir      string
+	LabelFilter string
+	Timeout     string
 
 	OCMURL    string
 	OCMToken  string

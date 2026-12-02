@@ -89,6 +89,12 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 	only := fs.String("case", "", "run only this case id")
 	out := fs.String("out", "", "write results.json, results.xml and results.md here")
 	tfBin := fs.String("terraform", "", "terraform binary (default: from PATH)")
+	ocmURL := fs.String("ocm-url", envOr("OCM_URL", "https://api.openshift.com"), "OCM API URL (tier 3)")
+	ocmToken := fs.String("ocm-token", os.Getenv("OCM_TOKEN"), "OCM token (tier 3)")
+	clusterID := fs.String("cluster-id", os.Getenv("RHCS_CLUSTER_ID"), "real cluster id (tier 3)")
+	labelFilter := fs.String("label-filter", "", "ginkgo label filter (tier 4)")
+	ginkgoBin := fs.String("ginkgo", "", "ginkgo binary (tier 4)")
+	e2eDir := fs.String("e2e-dir", "tests/e2e", "e2e directory (tier 4)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -109,8 +115,22 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 		OutDir:          *out,
 		ProviderVersion: src.Label(),
 		TerraformBin:    *tfBin,
+		OCMURL:          *ocmURL,
+		OCMToken:        *ocmToken,
+		ClusterID:       *clusterID,
+		LabelFilter:     *labelFilter,
+		GinkgoBin:       *ginkgoBin,
+		E2EDir:          *e2eDir,
 	}
-	report, err := conformance.Run(cfg)
+	var report conformance.Report
+	switch *tier {
+	case 3:
+		report, err = conformance.RunLive(cfg)
+	case 4:
+		report, err = conformance.RunCluster(cfg)
+	default:
+		report, err = conformance.Run(cfg)
+	}
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
@@ -352,7 +372,7 @@ func writeReports(report conformance.Report, out string, stdout io.Writer) error
 func verdictCode(report conformance.Report) int {
 	for _, result := range report.Results {
 		switch result.Verdict {
-		case conformance.Pass, conformance.Skip, conformance.NoBaseline:
+		case conformance.Pass, conformance.Skip, conformance.NoBaseline, conformance.Volatile:
 		default:
 			return 1
 		}

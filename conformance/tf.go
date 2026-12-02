@@ -140,6 +140,20 @@ func (r *Runner) Plan() (int, string, error) {
 	}
 }
 
+// PlanOut runs a plan to a file and returns its JSON for classification.
+func (r *Runner) PlanOut(planFile string) (int, string, map[string]any, error) {
+	out, code := r.run("plan", "-detailed-exitcode", "-input=false", "-no-color", "-out="+planFile)
+	if code != 0 && code != 2 {
+		return code, out, nil, &ExitError{Code: code, Output: out}
+	}
+	planJSON, _ := r.run("show", "-json", planFile)
+	var decoded map[string]any
+	if err := json.Unmarshal([]byte(planJSON), &decoded); err != nil {
+		return code, out, map[string]any{}, nil
+	}
+	return code, out, decoded, nil
+}
+
 // Show returns `terraform show -json` as generic JSON.
 func (r *Runner) Show() (map[string]any, error) {
 	return r.json("show", "-json")

@@ -6,6 +6,7 @@ Rules for **when** to add which test layer. Shared by resources and data sources
 
 WHEN your situation matches one of these, open **only** that section:
 - WHEN choosing which test layer applies → [Layers](#layers)
+- WHEN you need a provider-version matrix, a breakage gate or drift monitoring → [`conformance.md`](conformance.md)
 - WHEN adding or changing tests for a type or behavior → [When to add tests](#when-to-add-tests)
 - WHEN assessing E2E coverage or contracts → [E2E coverage and contracts](#e2e-coverage-and-contracts)
 - WHEN registering a new `rhcs_*` type → [Subsystem registry](#subsystem-registry)
@@ -19,6 +20,7 @@ WHEN your situation matches one of these, open **only** that section:
 | Subsystem | `subsystem/classic/`, `subsystem/hcp/` | Plan/apply and negative cases against stubbed OCM |
 | E2E | `tests/e2e/` | Full Terraform apply against CI profiles |
 | Harness | `tests/utils/exec/`, `tests/utils/profilehandler/`, `tests/tf-manifests/`, `tests/ci/profiles/` | Args/profiles → Terraform variables and provider attributes |
+| Conformance | `conformance/` | Version-parameterised cases, release compatibility gate, drift monitoring — see [`conformance.md`](conformance.md) |
 
 ## When to add tests
 

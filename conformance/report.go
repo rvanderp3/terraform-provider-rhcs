@@ -20,6 +20,7 @@ const (
 	NoBaseline      = "no-baseline"
 	DriftSuspected  = "drift-suspected"
 	ProviderChanged = "provider-changed"
+	Volatile        = "volatile"
 )
 
 // Result is one case's outcome.
@@ -50,6 +51,7 @@ type Summary struct {
 	Skipped    int
 	Failed     int
 	NoBaseline int
+	Volatile   int
 }
 
 // Summary rolls the results up without hiding the tier reached.
@@ -67,6 +69,8 @@ func (r Report) Summary() Summary {
 			s.Skipped++
 		case NoBaseline:
 			s.NoBaseline++
+		case Volatile:
+			s.Volatile++
 		default:
 			s.Failed++
 		}
@@ -157,8 +161,8 @@ func (r Report) WriteMarkdown(w io.Writer) error {
 		return err
 	}
 	if _, err := fmt.Fprintf(w,
-		"**%d verified** (tier >= 3) · **%d mapped-only** (stub tier) · **%d skipped** · **%d no-baseline** · **%d failed**\n\n",
-		s.Verified, s.MappedOnly, s.Skipped, s.NoBaseline, s.Failed); err != nil {
+		"**%d verified** (tier >= 3) · **%d mapped-only** (stub tier) · **%d skipped** · **%d no-baseline** · **%d volatile** · **%d failed**\n\n",
+		s.Verified, s.MappedOnly, s.Skipped, s.NoBaseline, s.Volatile, s.Failed); err != nil {
 		return err
 	}
 	if _, err := fmt.Fprintln(w, "`mapped-only` proves the Terraform-to-request mapping, not that OCM honours the field."); err != nil {

@@ -19,6 +19,7 @@ Do **not** duplicate checklists or command lists here. Use one source per concer
 | Logging | Provider log statements | [`developer-docs/logging.md`](developer-docs/logging.md) |
 | Errors | Diagnostics, warn versus error, API failures and state | [`developer-docs/errors.md`](developer-docs/errors.md) |
 | Testing | Unit, subsystem, e2e, registry | [`developer-docs/testing.md`](developer-docs/testing.md) |
+| Conformance framework | Version matrix, breakage gate, drift monitoring | [`developer-docs/conformance.md`](developer-docs/conformance.md) |
 | Security | Secrets, Sensitive, Trivy | [`developer-docs/security.md`](developer-docs/security.md) |
 | Breaking changes | Schema/behavior/deps; human review | [`developer-docs/breaking-changes.md`](developer-docs/breaking-changes.md) |
 | Docs and examples | Generated docs, templates, examples | [`developer-docs/docs-and-examples.md`](developer-docs/docs-and-examples.md) |
