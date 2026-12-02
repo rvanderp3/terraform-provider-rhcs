@@ -119,6 +119,11 @@ func StartStub(fixtures []Fixture, baseDir string) (*Stub, error) {
 		_, _ = w.Write(payload)
 	})
 
+	return newStubServer(handler, rec)
+}
+
+// newStubServer wraps a handler in a TLS listener and exports its CA.
+func newStubServer(handler http.Handler, rec *Recorder) (*Stub, error) {
 	server := httptest.NewUnstartedServer(handler)
 	server.StartTLS()
 

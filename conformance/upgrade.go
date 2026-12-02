@@ -253,11 +253,16 @@ func sameRequestSet(a, b []LoggedRequest) bool {
 // setupCase prepares a stub and a terraform runner for one case, with the
 // caller responsible for the returned cleanup.
 func setupCase(cfg Config, c Case) (*Stub, *Runner, string, func(), error) {
-	noop := func() {}
 	stub, err := StartStub(c.Fixtures, filepath.Dir(c.SourcePath))
 	if err != nil {
-		return nil, nil, "", noop, err
+		return nil, nil, "", func() {}, err
 	}
+	return setupCaseWithStub(cfg, c, stub)
+}
+
+// setupCaseWithStub wires a terraform runner to an already running stub.
+func setupCaseWithStub(cfg Config, c Case, stub *Stub) (*Stub, *Runner, string, func(), error) {
+	noop := func() {}
 	dir, err := os.MkdirTemp("", "conformance-case-*")
 	if err != nil {
 		stub.Close()

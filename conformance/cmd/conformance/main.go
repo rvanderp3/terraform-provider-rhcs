@@ -36,6 +36,8 @@ func runMain(args []string, stdout, stderr io.Writer) int {
 		return cmdBaseline(args[1:], stdout, stderr)
 	case "upgrade":
 		return cmdUpgrade(args[1:], stdout, stderr)
+	case "record":
+		return cmdRecord(args[1:], stdout, stderr)
 	default:
 		return usage(stderr)
 	}
@@ -50,6 +52,7 @@ commands:
   schema    --baseline V --candidate local|V [--out DIR]
   report    --in results.json [--format json|junit|markdown]
   baseline  --version V [--cases DIR] [--corpus DIR]
+  record    --case ID --out PATH [--ocm-url URL] [--ocm-token T] [--cluster-id ID]
   upgrade   --from V [--candidate local|V] [--cases DIR] [--corpus DIR] [--out DIR]
 
 exit codes: 0 all pass/skip/no-baseline, 1 any failure or drift, 2 usage error
@@ -355,4 +358,51 @@ func verdictCode(report conformance.Report) int {
 		}
 	}
 	return 0
+}
+
+func cmdRecord(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("record", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	caseID := fs.String("case", "", "case id to record")
+	out := fs.String("out", "", "cassette path to write")
+	cases := fs.String("cases", "conformance/cases", "case directory")
+	ocmURL := fs.String("ocm-url", envOr("OCM_URL", "https://api.openshift.com"), "OCM API URL")
+	ocmToken := fs.String("ocm-token", os.Getenv("OCM_TOKEN"), "OCM access token")
+	clusterID := fs.String("cluster-id", os.Getenv("RHCS_CLUSTER_ID"), "real cluster id")
+	tfBin := fs.String("terraform", "", "terraform binary (default: from PATH)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *caseID == "" || *out == "" {
+		fmt.Fprintln(stderr, "record requires --case and --out")
+		return 2
+	}
+	c, err := (conformance.Loader{Dir: *cases}).LoadOne(*caseID)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	cfg := conformance.Config{
+		CasesDir:        *cases,
+		Source:          conformance.Source{Kind: conformance.Local},
+		Tier:            4,
+		ProviderVersion: "dev",
+		TerraformBin:    *tfBin,
+		OCMURL:          *ocmURL,
+		OCMToken:        *ocmToken,
+		ClusterID:       *clusterID,
+	}
+	if err := conformance.RecordCassette(cfg, c, *out); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "recorded %s to %s\n", *caseID, *out)
+	return 0
+}
+
+func envOr(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
 }
