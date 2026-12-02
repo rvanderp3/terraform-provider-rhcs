@@ -15,6 +15,7 @@ set -euo pipefail
 mode="${1:-verify}"
 repo_root=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
 root="${CORPUS_ROOT:-$repo_root}"
+echo "DBG pwd=$(pwd) src=${BASH_SOURCE[0]} root=[$root] CORPUS_ROOT=[${CORPUS_ROOT:-unset}] GIT_DIR=[${GIT_DIR:-unset}]" >&2
 sums="$root/conformance/corpus/SHA256SUMS"
 waivers="$root/conformance/corpus/waivers.yaml"
 
