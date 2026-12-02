@@ -48,6 +48,24 @@ func (s Source) Env(dir string) ([]string, error) {
 	return env, nil
 }
 
+func lookTerraform() (string, error) {
+	return exec.LookPath("terraform")
+}
+
+// runBinary runs any binary and returns combined output with its exit code.
+func runBinary(bin string, args ...string) (string, int, error) {
+	cmd := exec.Command(bin, args...)
+	var buf bytes.Buffer
+	cmd.Stdout = &buf
+	cmd.Stderr = &buf
+	err := cmd.Run()
+	code := 0
+	if cmd.ProcessState != nil {
+		code = cmd.ProcessState.ExitCode()
+	}
+	return buf.String(), code, err
+}
+
 // NewRunner resolves the terraform binary and the provider-source environment.
 // An empty dir becomes a temporary work directory removed by Close.
 func NewRunner(dir string, src Source) (*Runner, error) {

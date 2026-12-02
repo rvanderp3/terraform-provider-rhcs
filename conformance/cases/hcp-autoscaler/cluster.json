@@ -1,0 +1,11 @@
+{
+  "kind": "Cluster",
+  "id": "123",
+  "href": "/api/clusters_mgmt/v1/clusters/123",
+  "name": "cluster",
+  "state": "ready",
+  "product": {"id": "rosa"},
+  "region": {"id": "us-east-1"},
+  "aws": {"sts": {"enabled": true}},
+  "hypershift": {"enabled": true}
+}

@@ -1,0 +1,7 @@
+{
+  "kind": "ClusterAutoscaler",
+  "href": "/api/clusters_mgmt/v1/clusters/123/autoscaler",
+  "max_pod_grace_period": 1,
+  "pod_priority_threshold": -10,
+  "max_node_provision_time": "1h"
+}

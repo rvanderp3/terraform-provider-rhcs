@@ -24,7 +24,7 @@ func TestRegistrySourcePinsVersion(t *testing.T) {
 
 func TestLocalSourceWritesDevOverrides(t *testing.T) {
 	dir := t.TempDir()
-	src := Source{Kind: Local, LocalDir: "/tmp/plugins/terraform.local/local/rhcs"}
+	src := Source{Kind: Local, LocalDir: "/tmp/plugins"}
 	path, err := src.TerraformRC(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -33,7 +33,7 @@ func TestLocalSourceWritesDevOverrides(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"provider_installation", "dev_overrides", "terraform.local/local/rhcs", "/tmp/plugins/terraform.local/local/rhcs"} {
+	for _, want := range []string{"provider_installation", "dev_overrides", "terraform.local/local/rhcs", "/tmp/plugins"} {
 		if !strings.Contains(string(content), want) {
 			t.Fatalf("missing %q in %s", want, content)
 		}

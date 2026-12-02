@@ -1,0 +1,27 @@
+id: hcp-autoscaler/create
+since: "1.7.0"
+tier: 1
+feature: ROSA-88
+requires: [hcp]
+fixtures:
+  - method: GET
+    path: /api/clusters_mgmt/v1/clusters/{id}
+    respond: {status: 200, body: cluster.json}
+  - method: PATCH
+    path: /api/clusters_mgmt/v1/clusters/{id}/autoscaler
+    respond: {status: 200, body: autoscaler-1h.json}
+  - method: GET
+    path: /api/clusters_mgmt/v1/clusters/{id}/autoscaler
+    respond: {status: 200, body: autoscaler-1h.json}
+hcl: |
+  resource "rhcs_hcp_cluster_autoscaler" "this" {
+    cluster                  = "123"
+    max_pod_grace_period     = 1
+    pod_priority_threshold   = -10
+    max_node_provision_time  = "1h"
+  }
+steps:
+  - apply
+  - assert_request: {method: PATCH, path: /api/clusters_mgmt/v1/clusters/123/autoscaler, json: {max_pod_grace_period: 1, pod_priority_threshold: -10, max_node_provision_time: "1h"}}
+  - assert_state: {path: "resource.rhcs_hcp_cluster_autoscaler.this.max_node_provision_time", equals: "1h"}
+  - plan: {expect: empty}

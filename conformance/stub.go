@@ -4,6 +4,7 @@
 package conformance
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
@@ -14,7 +15,24 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 )
+
+// ssoTokenPath is where the provider asks for an access token by default.
+const ssoTokenPath = "/auth/realms/redhat-external/protocol/openid-connect/token"
+
+// stubJWT is a syntactically valid, long-lived token. The provider decodes
+// configured tokens as JWTs, so a plain string is rejected before any request
+// is made.
+var stubJWT = func() string {
+	encode := func(v any) string {
+		data, _ := json.Marshal(v)
+		return base64.RawURLEncoding.EncodeToString(data)
+	}
+	exp := time.Now().Add(24 * time.Hour).Unix()
+	return encode(map[string]string{"alg": "none", "typ": "JWT"}) + "." +
+		encode(map[string]any{"exp": exp, "iat": time.Now().Unix(), "sub": "conformance"}) + ".sig"
+}()
 
 // Request is one HTTP call the provider made against the stub.
 type Request struct {
@@ -70,6 +88,16 @@ func StartStub(fixtures []Fixture, baseDir string) (*Stub, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Every case gets the SSO token endpoint: the provider refreshes its
+	// cluster client token even when one is configured.
+	tokenRoute := route{
+		method:   "POST",
+		segments: splitPath(ssoTokenPath),
+		status:   200,
+		body:     []byte(`{"access_token":"` + stubJWT + `","expires_in":900,"token_type":"Bearer"}`),
+	}
+	routes = append([]route{tokenRoute}, routes...)
+
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := readAll(r)
 		rec.add(Request{Method: r.Method, Path: r.URL.Path, Body: body})

@@ -1,0 +1,5 @@
+{
+  "kind": "ClusterAutoscaler",
+  "href": "/api/clusters_mgmt/v1/clusters/123/autoscaler",
+  "max_node_provision_time": "2h"
+}

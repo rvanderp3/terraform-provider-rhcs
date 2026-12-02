@@ -1,0 +1,24 @@
+id: hcp-autoscaler/update-provision-time
+since: "1.7.0"
+tier: 1
+feature: ROSA-88
+requires: [hcp]
+fixtures:
+  - method: GET
+    path: /api/clusters_mgmt/v1/clusters/{id}
+    respond: {status: 200, body: cluster.json}
+  - method: PATCH
+    path: /api/clusters_mgmt/v1/clusters/{id}/autoscaler
+    respond: {status: 200, body: autoscaler-2h.json}
+  - method: GET
+    path: /api/clusters_mgmt/v1/clusters/{id}/autoscaler
+    respond: {status: 200, body: autoscaler-2h.json}
+hcl: |
+  resource "rhcs_hcp_cluster_autoscaler" "this" {
+    cluster                 = "123"
+    max_node_provision_time = "2h"
+  }
+steps:
+  - apply
+  - assert_request: {method: PATCH, path: /api/clusters_mgmt/v1/clusters/123/autoscaler, json: {max_node_provision_time: "2h"}}
+  - assert_state: {path: "resource.rhcs_hcp_cluster_autoscaler.this.max_node_provision_time", equals: "2h"}
