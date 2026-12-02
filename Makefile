@@ -307,6 +307,14 @@ e2e_test: $(GINKGO) install
 coverage-changed-files:
 	./hack/coverage-changed-files.sh
 
+.PHONY: check-conformance-corpus
+check-conformance-corpus:
+	./hack/check-conformance-corpus.sh verify
+
+.PHONY: conformance-corpus-regen
+conformance-corpus-regen:
+	./hack/check-conformance-corpus.sh regen
+
 .PHONY: check-subsystem-registry
 check-subsystem-registry:
 	./hack/check-subsystem-registry.sh

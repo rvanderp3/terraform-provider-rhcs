@@ -1,0 +1,4 @@
+# Temporary, documented exceptions to the frozen-corpus gate.
+# Each entry needs a path, a ticket and a reason. Remove it when the change is
+# recorded with `make conformance-corpus-regen`.
+[]

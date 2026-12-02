@@ -18,9 +18,9 @@ Usage:
   make run-checks -- <mode> [--dry-run] [--list-steps]
 
 Modes:
-  pre-push                 Steps: format-check, gitleaks, build, generated-files, lint, docs-lint, license-check, subsystem-registry, tests (unit + subsystem + e2e-unit)
+  pre-push                 Steps: format-check, gitleaks, build, generated-files, lint, docs-lint, license-check, subsystem-registry, conformance-corpus, tests (unit + subsystem + e2e-unit)
   pre-push-fast            Steps: same as pre-push but unit tests only; used by git pre-push hook
-  basic                    Steps: format, format-check, gitleaks, build, generated-files, lint, docs-lint, license-check, subsystem-registry, tests (unit + subsystem + e2e-unit)
+  basic                    Steps: format, format-check, gitleaks, build, generated-files, lint, docs-lint, license-check, subsystem-registry, conformance-corpus, tests (unit + subsystem + e2e-unit)
 
 Flags:
   --dry-run                Print planned steps and commands without executing
@@ -86,6 +86,7 @@ case "$mode" in
     append_step "Documentation lint (Vale)" "make --no-print-directory docs-lint"
     append_step "License header check" "make --no-print-directory license-check"
     append_step "Subsystem registry" "make --no-print-directory check-subsystem-registry"
+    append_step "Conformance corpus freeze" "make --no-print-directory check-conformance-corpus"
     append_step "Unit and subsystem tests" "make --no-print-directory test"
     ;;
   pre-push-fast)
@@ -97,6 +98,7 @@ case "$mode" in
     append_step "Documentation lint (Vale)" "make --no-print-directory docs-lint"
     append_step "License header check" "make --no-print-directory license-check"
     append_step "Subsystem registry" "make --no-print-directory check-subsystem-registry"
+    append_step "Conformance corpus freeze" "make --no-print-directory check-conformance-corpus"
     append_step "Unit tests" "make --no-print-directory unit-test e2e-unit-test"
     ;;
   basic)
@@ -109,6 +111,7 @@ case "$mode" in
     append_step "Documentation lint (Vale)" "make --no-print-directory docs-lint"
     append_step "License header check" "make --no-print-directory license-check"
     append_step "Subsystem registry" "make --no-print-directory check-subsystem-registry"
+    append_step "Conformance corpus freeze" "make --no-print-directory check-conformance-corpus"
     append_step "Unit and subsystem tests" "make --no-print-directory test"
     ;;
 esac
