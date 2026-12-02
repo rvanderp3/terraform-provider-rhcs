@@ -1,0 +1,281 @@
+// Copyright Red Hat
+// SPDX-License-Identifier: Apache-2.0
+
+// Command conformance runs Terraform provider conformance cases offline or
+// against live OCM.
+package main
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+
+	"github.com/terraform-redhat/terraform-provider-rhcs/conformance"
+)
+
+func main() {
+	os.Exit(runMain(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+func runMain(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		return usage(stderr)
+	}
+	switch args[0] {
+	case "run":
+		return cmdRun(args[1:], stdout, stderr)
+	case "schema":
+		return cmdSchema(args[1:], stdout, stderr)
+	case "report":
+		return cmdReport(args[1:], stdout, stderr)
+	default:
+		return usage(stderr)
+	}
+}
+
+func usage(w io.Writer) int {
+	fmt.Fprint(w, `usage: conformance <command> [flags]
+
+commands:
+  run       --cases DIR --tier N [--provider local|registry] [--version V]
+            [--case ID] [--out DIR] [--terraform BIN]
+  schema    --baseline V --candidate local|V [--out DIR]
+  report    --in results.json [--format json|junit|markdown]
+
+exit codes: 0 all pass/skip/no-baseline, 1 any failure or drift, 2 usage error
+`)
+	return 2
+}
+
+type sourceFlag struct {
+	kind    string
+	version string
+}
+
+func (s sourceFlag) source() (conformance.Source, error) {
+	switch s.kind {
+	case "local":
+		return conformance.Source{Kind: conformance.Local}, nil
+	case "registry":
+		if s.version == "" {
+			return conformance.Source{}, fmt.Errorf("--version is required for --provider=registry")
+		}
+		return conformance.Source{Kind: conformance.Registry, Version: s.version}, nil
+	default:
+		return conformance.Source{}, fmt.Errorf("unknown --provider %q, use local or registry", s.kind)
+	}
+}
+
+func cmdRun(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("run", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	cases := fs.String("cases", "conformance/cases", "case directory")
+	tier := fs.Int("tier", 1, "highest tier to execute")
+	provider := fs.String("provider", "local", "provider source: local or registry")
+	version := fs.String("version", "", "provider version, for --provider=registry")
+	only := fs.String("case", "", "run only this case id")
+	out := fs.String("out", "", "write results.json, results.xml and results.md here")
+	tfBin := fs.String("terraform", "", "terraform binary (default: from PATH)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	src, err := sourceFlag{*provider, *version}.source()
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	if *tier < 0 || *tier > 4 {
+		fmt.Fprintln(stderr, "--tier must be 0..4")
+		return 2
+	}
+	cfg := conformance.Config{
+		CasesDir:        *cases,
+		Source:          src,
+		Tier:            *tier,
+		Only:            *only,
+		OutDir:          *out,
+		ProviderVersion: src.Label(),
+		TerraformBin:    *tfBin,
+	}
+	report, err := conformance.Run(cfg)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	if err := writeReports(report, *out, stdout); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return verdictCode(report)
+}
+
+func cmdSchema(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("schema", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	baseline := fs.String("baseline", "", "released version to compare against")
+	candidate := fs.String("candidate", "local", "candidate source: local or a version")
+	out := fs.String("out", "", "write schema-report.json and schema.diff here")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *baseline == "" || *candidate == "" {
+		fmt.Fprintln(stderr, "schema requires --baseline and --candidate")
+		return 2
+	}
+	baseSource := conformance.Source{Kind: conformance.Registry, Version: *baseline}
+	candSource := conformance.Source{Kind: conformance.Registry, Version: *candidate}
+	if *candidate == "local" {
+		candSource = conformance.Source{Kind: conformance.Local}
+	}
+	baseRaw, err := dumpSchema(baseSource)
+	if err != nil {
+		fmt.Fprintf(stderr, "baseline %s: %v\n", *baseline, err)
+		return 1
+	}
+	candRaw, err := dumpSchema(candSource)
+	if err != nil {
+		fmt.Fprintf(stderr, "candidate: %v\n", err)
+		return 1
+	}
+	changes := conformance.DiffSchema(conformance.NormalizeSchema(baseRaw), conformance.NormalizeSchema(candRaw))
+	breaking := 0
+	for _, change := range changes {
+		if change.Breaking() {
+			breaking++
+		}
+	}
+	if err := conformance.WriteSchemaDiff(stdout, changes); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "\n%d changes, %d breaking\n", len(changes), breaking)
+	if *out != "" {
+		if err := os.MkdirAll(*out, 0o755); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		data, err := json.MarshalIndent(changes, "", "  ")
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		if err := os.WriteFile(filepath.Join(*out, "schema-report.json"), data, 0o644); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		file, err := os.Create(filepath.Join(*out, "schema.diff"))
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		defer file.Close()
+		if err := conformance.WriteSchemaDiff(file, changes); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+	}
+	if breaking > 0 {
+		return 1
+	}
+	return 0
+}
+
+func dumpSchema(src conformance.Source) (map[string]any, error) {
+	runner, err := conformance.NewRunner("", src)
+	if err != nil {
+		return nil, err
+	}
+	defer runner.Close()
+	if err := runner.WriteConfig(fmt.Sprintf(`terraform {
+  %s
+}
+`, src.RequiredProviders()), ""); err != nil {
+		return nil, err
+	}
+	if _, err := runner.Init(false); err != nil {
+		return nil, err
+	}
+	return runner.Schema()
+}
+
+func cmdReport(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("report", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	in := fs.String("in", "", "results.json written by run")
+	format := fs.String("format", "markdown", "json, junit or markdown")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *in == "" {
+		fmt.Fprintln(stderr, "report requires --in")
+		return 2
+	}
+	data, err := os.ReadFile(*in)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	var report conformance.Report
+	if err := json.Unmarshal(data, &report); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	switch *format {
+	case "json":
+		err = report.WriteJSON(stdout)
+	case "junit":
+		err = report.WriteJUnit(stdout)
+	case "markdown":
+		err = report.WriteMarkdown(stdout)
+	default:
+		fmt.Fprintf(stderr, "unknown --format %q\n", *format)
+		return 2
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return verdictCode(report)
+}
+
+func writeReports(report conformance.Report, out string, stdout io.Writer) error {
+	if out == "" {
+		return report.WriteMarkdown(stdout)
+	}
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		return err
+	}
+	files := map[string]func(io.Writer) error{
+		"results.json": report.WriteJSON,
+		"results.xml":  report.WriteJUnit,
+		"results.md":   report.WriteMarkdown,
+	}
+	for name, write := range files {
+		file, err := os.Create(filepath.Join(out, name))
+		if err != nil {
+			return err
+		}
+		if err := write(file); err != nil {
+			file.Close()
+			return err
+		}
+		if err := file.Close(); err != nil {
+			return err
+		}
+	}
+	return report.WriteMarkdown(stdout)
+}
+
+func verdictCode(report conformance.Report) int {
+	for _, result := range report.Results {
+		switch result.Verdict {
+		case conformance.Pass, conformance.Skip, conformance.NoBaseline:
+		default:
+			return 1
+		}
+	}
+	return 0
+}
