@@ -88,6 +88,9 @@ provider "rhcs" {
 	if err != nil {
 		return finish(Fail, out)
 	}
+	if missing := UnimportedResources(plan); len(missing) > 0 {
+		return finish(Fail, "tier 3 imported only one resource; unimported: "+strings.Join(missing, ", "))
+	}
 	volatile, drift := ClassifyPlan(plan, c.EffectiveDriftPaths())
 	detail := ""
 	if len(volatile) > 0 {

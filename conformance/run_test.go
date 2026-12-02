@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func scriptedRunner(t *testing.T) (bin, log string) {
@@ -16,7 +17,9 @@ func scriptedRunner(t *testing.T) (bin, log string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return bin, t.TempDir() + "/fake.log"
+	log = t.TempDir() + "/fake.log"
+	t.Setenv("FAKE_TF_LOG", log)
+	return bin, log
 }
 
 func writeCase(t *testing.T, dir, body string) {
@@ -172,5 +175,72 @@ func TestRunOnlySelectsOneCase(t *testing.T) {
 	}
 	if len(report.Results) != 1 || report.Results[0].CaseID != "b" {
 		t.Fatalf("only filter ignored: %+v", report.Results)
+	}
+}
+
+func TestTier2WithoutCassetteFailsLoudly(t *testing.T) {
+	bin, _ := scriptedRunner(t)
+	dir := t.TempDir()
+	writeCase(t, dir, "id: cassetteless\ntier: 1\nhcl: |\n  resource \"x\" \"y\" {}\nsteps:\n  - apply\n")
+	report, err := Run(Config{
+		CasesDir:        dir,
+		CassetteDir:     t.TempDir(),
+		Source:          Source{Kind: Registry, Version: "1.7.2"},
+		Tier:            2,
+		ProviderVersion: "1.7.2",
+		TerraformBin:    bin,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := report.Results[0]
+	if got.Verdict != Fail {
+		t.Fatalf("tier 2 without a cassette must fail, got %+v", got)
+	}
+	if !strings.Contains(got.Detail, "record") {
+		t.Fatalf("detail must name the remedy, got %q", got.Detail)
+	}
+}
+
+func TestSkippedCaseDoesNotSpawnTerraform(t *testing.T) {
+	bin, log := scriptedRunner(t)
+	dir := t.TempDir()
+	writeCase(t, dir, "id: skipme\nsince: \"9.9.9\"\ntier: 1\nhcl: |\n  resource \"x\" \"y\" {}\nsteps:\n  - apply\n")
+	if _, err := Run(Config{
+		CasesDir:        dir,
+		Source:          Source{Kind: Registry, Version: "1.7.2"},
+		Tier:            1,
+		ProviderVersion: "1.7.2",
+		TerraformBin:    bin,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(log); err == nil && strings.Contains(string(data), "version") {
+		t.Fatalf("skipped case spawned terraform:\n%s", data)
+	}
+}
+
+func TestTier2StaleCassetteFailsLoudly(t *testing.T) {
+	bin, _ := scriptedRunner(t)
+	dir := t.TempDir()
+	writeCase(t, dir, "id: stale\ntier: 1\nhcl: |\n  resource \"x\" \"y\" {}\nsteps:\n  - apply\n")
+	cassettes := t.TempDir()
+	writeFile(t, filepath.Join(cassettes, "stale.jsonl"),
+		`{"recorded":"2020-01-01T00:00:00Z","ocm":"https://api.openshift.com"}`+"\n")
+	report, err := Run(Config{
+		CasesDir:        dir,
+		CassetteDir:     cassettes,
+		CassetteMaxAge:  30 * 24 * time.Hour,
+		Source:          Source{Kind: Registry, Version: "1.7.2"},
+		Tier:            2,
+		ProviderVersion: "1.7.2",
+		TerraformBin:    bin,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := report.Results[0]
+	if got.Verdict != Fail || !strings.Contains(got.Detail, "re-record") {
+		t.Fatalf("stale cassette must fail loudly, got %+v", got)
 	}
 }

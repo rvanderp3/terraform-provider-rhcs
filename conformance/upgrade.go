@@ -41,7 +41,7 @@ func Baseline(cfg Config, version string) (Report, error) {
 		if cfg.Only != "" && c.ID != cfg.Only {
 			continue
 		}
-		result, stateData, requests := baselineCase(cfg, c)
+		result, stateData, requests, refreshRequests := baselineCase(cfg, c)
 		report.Results = append(report.Results, result)
 		if result.Verdict != Pass {
 			continue
@@ -63,11 +63,18 @@ func Baseline(cfg Config, version string) (Report, error) {
 		if err := os.WriteFile(filepath.Join(target, "requests.json"), append(data, '\n'), 0o644); err != nil {
 			return report, err
 		}
+		refreshData, err := json.MarshalIndent(RequestLog{Requests: refreshRequests}, "", "  ")
+		if err != nil {
+			return report, err
+		}
+		if err := os.WriteFile(filepath.Join(target, "refresh_requests.json"), append(refreshData, '\n'), 0o644); err != nil {
+			return report, err
+		}
 	}
 	return report, nil
 }
 
-func baselineCase(cfg Config, c Case) (Result, []byte, []LoggedRequest) {
+func baselineCase(cfg Config, c Case) (Result, []byte, []LoggedRequest, []LoggedRequest) {
 	started := time.Now()
 	result := Result{CaseID: c.ID, Tier: c.Tier, TierReached: cfg.Tier, ProviderVersion: cfg.ProviderVersion}
 	finish := func(verdict, detail string) Result {
@@ -78,7 +85,7 @@ func baselineCase(cfg Config, c Case) (Result, []byte, []LoggedRequest) {
 	}
 	stub, runner, statePath, cleanup, err := setupCase(cfg, c)
 	if err != nil {
-		return finish(Fail, err.Error()), nil, nil
+		return finish(Fail, err.Error()), nil, nil, nil
 	}
 	defer cleanup()
 	for _, step := range c.Steps {
@@ -86,14 +93,21 @@ func baselineCase(cfg Config, c Case) (Result, []byte, []LoggedRequest) {
 			continue
 		}
 		if detail := runStep(runner, stub, step); detail != "" {
-			return finish(Fail, detail), nil, nil
+			return finish(Fail, detail), nil, nil, nil
 		}
 	}
 	state, err := os.ReadFile(statePath)
 	if err != nil {
-		return finish(Fail, "no state written by the provider: "+err.Error()), nil, nil
+		return finish(Fail, "no state written by the provider: "+err.Error()), nil, nil, nil
 	}
-	return finish(Pass, ""), state, loggedRequests(stub.Recorder.Requests())
+	applyRequests := loggedRequests(stub.Recorder.Requests())
+	// The upgrade gate can only replay reads, so it is compared against a
+	// refresh-only request log, not the apply log.
+	stub.Recorder.Reset()
+	if _, err := runner.RefreshOnly(); err != nil {
+		return finish(Fail, "refresh during baseline: "+err.Error()), nil, nil, nil
+	}
+	return finish(Pass, ""), state, applyRequests, loggedRequests(stub.Recorder.Requests())
 }
 
 // Upgrade replays the committed baseline state of each case with the candidate
@@ -158,7 +172,7 @@ func upgradeCase(cfg Config, fromVersion string, c Case) Result {
 		return finish(Pass, "")
 	}
 
-	baseline := readRequestLog(filepath.Join(baselineDir, "requests.json"))
+	baseline := readRequestLog(filepath.Join(baselineDir, "refresh_requests.json"))
 	current := loggedRequests(stub.Recorder.Requests())
 	if sameRequestSet(baseline, current) {
 		return finish(DriftSuspected, out)
@@ -194,14 +208,35 @@ func ClassifyPlan(plan map[string]any, driftPaths []string) (volatile, drift []s
 
 func isDriftPath(paths []string, address, attribute string) bool {
 	for _, p := range paths {
-		if strings.HasSuffix(p, "."+attribute) || strings.Contains(p, attribute) {
+		// Accept both `resource.<type>.<name>.<attr>` and a bare attribute name.
+		if p == attribute {
 			return true
 		}
-		if strings.HasSuffix(p, address+"."+attribute) {
+		if p == address+"."+attribute || strings.HasSuffix(p, "."+address+"."+attribute) {
 			return true
 		}
 	}
 	return false
+}
+
+// UnimportedResources lists plan entries with no prior state: at tier 3 that
+// means the harness failed to import them, not that the world drifted.
+func UnimportedResources(plan map[string]any) []string {
+	var out []string
+	changes, _ := plan["resource_changes"].([]any)
+	for _, item := range changes {
+		change, _ := item.(map[string]any)
+		body, _ := change["change"].(map[string]any)
+		if body["before"] != nil {
+			continue
+		}
+		address, _ := change["address"].(string)
+		if address != "" {
+			out = append(out, address)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 func loggedRequests(reqs []Request) []LoggedRequest {

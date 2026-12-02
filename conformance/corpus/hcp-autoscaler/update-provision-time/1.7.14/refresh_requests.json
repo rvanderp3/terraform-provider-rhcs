@@ -1,0 +1,9 @@
+{
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/api/clusters_mgmt/v1/clusters/123/autoscaler",
+      "body": "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
+    }
+  ]
+}

@@ -10,6 +10,10 @@ import (
 )
 
 func upgradeFixture(t *testing.T, requestsJSON string) Config {
+	return upgradeFixtureWithRefresh(t, requestsJSON, `{"requests":[]}`)
+}
+
+func upgradeFixtureWithRefresh(t *testing.T, requestsJSON, refreshJSON string) Config {
 	t.Helper()
 	cases := t.TempDir()
 	writeFile(t, filepath.Join(cases, "case.yaml"), `id: gated
@@ -22,6 +26,7 @@ steps:
 	corpus := t.TempDir()
 	writeFile(t, filepath.Join(corpus, "gated", "1.6.9", "state.json"), `{"values":{"root_module":{"resources":[]}}}`)
 	writeFile(t, filepath.Join(corpus, "gated", "1.6.9", "requests.json"), requestsJSON)
+	writeFile(t, filepath.Join(corpus, "gated", "1.6.9", "refresh_requests.json"), refreshJSON)
 	bin, _ := scriptedRunner(t)
 	return Config{
 		CasesDir:        cases,
@@ -63,7 +68,9 @@ func TestUpgradeIsDriftSuspectedWhenRequestsUnchanged(t *testing.T) {
 }
 
 func TestUpgradeIsProviderChangedWhenRequestsDiffer(t *testing.T) {
-	cfg := upgradeFixture(t, `{"requests":[{"method":"PATCH","path":"/api/clusters_mgmt/v1/clusters/123/autoscaler","body":"eyJ4IjoxfQ=="}]}`)
+	cfg := upgradeFixtureWithRefresh(t,
+		`{"requests":[{"method":"PATCH","path":"/api/clusters_mgmt/v1/clusters/123/autoscaler","body":"eyJ4IjoxfQ=="}]}`,
+		`{"requests":[{"method":"GET","path":"/api/clusters_mgmt/v1/clusters/123","body":"b3RoZXI="}]}`)
 	t.Setenv("FAKE_TF_PLAN_EXIT", "2")
 	t.Setenv("FAKE_TF_STDOUT", logWith(t, "Plan: 1 to change."))
 
@@ -120,4 +127,57 @@ func logWith(t *testing.T, content string) string {
 	path := filepath.Join(t.TempDir(), "stdout")
 	writeFile(t, path, content)
 	return path
+}
+
+func TestUpgradeIgnoresApplyOnlyRequestsWhenAttributing(t *testing.T) {
+	// The apply log has a PATCH the upgrade can never replay; only the refresh
+	// log may decide the attribution.
+	cfg := upgradeFixtureWithRefresh(t,
+		`{"requests":[{"method":"PATCH","path":"/api/clusters_mgmt/v1/clusters/123/autoscaler","body":"eyJ4IjoxfQ=="}]}`,
+		`{"requests":[]}`)
+	t.Setenv("FAKE_TF_PLAN_EXIT", "2")
+	t.Setenv("FAKE_TF_STDOUT", logWith(t, "Plan: 1 to change."))
+
+	if got := Upgrade(cfg, "1.6.9")[0]; got.Verdict != DriftSuspected {
+		t.Fatalf("apply-only requests must not blame the provider, got %+v", got)
+	}
+}
+
+func TestDriftPathMatchesExactSegmentsOnly(t *testing.T) {
+	volatile, drift := ClassifyPlan(map[string]any{
+		"resource_changes": []any{
+			map[string]any{
+				"address": "rhcs_hcp_cluster_autoscaler.this",
+				"change": map[string]any{
+					"before": map[string]any{"time": "a"},
+					"after":  map[string]any{"time": "b"},
+				},
+			},
+		},
+	}, []string{"resource.rhcs_hcp_cluster_autoscaler.this.max_node_provision_time"})
+	if len(drift) != 0 {
+		t.Fatalf("substring match counted volatile churn as drift: %v", drift)
+	}
+	if len(volatile) != 1 {
+		t.Fatalf("volatile churn not reported: %v", volatile)
+	}
+}
+
+func TestUnimportedResourcesAreNamed(t *testing.T) {
+	plan := map[string]any{
+		"resource_changes": []any{
+			map[string]any{
+				"address": "rhcs_hcp_cluster_autoscaler.this",
+				"change":  map[string]any{"before": nil, "after": map[string]any{"a": 1}},
+			},
+			map[string]any{
+				"address": "rhcs_hcp_machine_pool.p",
+				"change":  map[string]any{"before": map[string]any{"a": 1}, "after": map[string]any{"a": 2}},
+			},
+		},
+	}
+	got := UnimportedResources(plan)
+	if len(got) != 1 || got[0] != "rhcs_hcp_cluster_autoscaler.this" {
+		t.Fatalf("got %v", got)
+	}
 }

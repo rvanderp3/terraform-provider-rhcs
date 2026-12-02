@@ -1,8 +1,8 @@
 {
   "version": 4,
-  "terraform_version": "1.17.2",
+  "terraform_version": "1.15.4",
   "serial": 1,
-  "lineage": "11a360ed-ae94-71ab-8058-e2f1575b0c3a",
+  "lineage": "b40db003-e4aa-0626-f54a-5d63b4b690fd",
   "outputs": {},
   "resources": [
     {

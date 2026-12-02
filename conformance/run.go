@@ -6,6 +6,8 @@ package conformance
 import (
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -20,11 +22,13 @@ type Config struct {
 	ProviderVersion string
 	TerraformBin    string
 
-	CorpusDir   string
-	GinkgoBin   string
-	E2EDir      string
-	LabelFilter string
-	Timeout     string
+	CorpusDir      string
+	CassetteDir    string
+	CassetteMaxAge time.Duration
+	GinkgoBin      string
+	E2EDir         string
+	LabelFilter    string
+	Timeout        string
 
 	OCMURL    string
 	OCMToken  string
@@ -59,11 +63,10 @@ func Run(cfg Config) (Report, error) {
 func RunCase(cfg Config, c Case) Result {
 	started := time.Now()
 	result := Result{
-		CaseID:           c.ID,
-		Tier:             c.Tier,
-		TierReached:      cfg.Tier,
-		ProviderVersion:  cfg.ProviderVersion,
-		TerraformVersion: terraformVersion(cfg),
+		CaseID:          c.ID,
+		Tier:            c.Tier,
+		TierReached:     cfg.Tier,
+		ProviderVersion: cfg.ProviderVersion,
 	}
 	finish := func(verdict, detail string) Result {
 		result.Verdict = verdict
@@ -71,9 +74,10 @@ func RunCase(cfg Config, c Case) Result {
 		result.Duration = time.Since(started)
 		return result
 	}
-	if cfg.ProviderVersion == "" {
+	if result.ProviderVersion == "" {
 		result.ProviderVersion = cfg.Source.Label()
 	}
+	// Gate before touching terraform: a skipped case must not spawn a process.
 	if reason := c.SkipReason(result.ProviderVersion); reason != "" {
 		result.SkipReason = reason
 		return finish(Skip, "")
@@ -82,8 +86,9 @@ func RunCase(cfg Config, c Case) Result {
 		result.SkipReason = fmt.Sprintf("case needs tier %d, run is tier %d", c.Tier, cfg.Tier)
 		return finish(Skip, "")
 	}
+	result.TerraformVersion = terraformVersion(cfg)
 
-	stub, runner, _, cleanup, err := setupCase(cfg, c)
+	stub, runner, _, cleanup, err := setupCaseForTier(cfg, c)
 	if err != nil {
 		return finish(Fail, err.Error())
 	}
@@ -214,4 +219,28 @@ func terraformVersion(cfg Config) string {
 		return ""
 	}
 	return parsed.TerraformVersion
+}
+
+// setupCaseForTier picks the response source for the run's tier: tier 2 and
+// above replay a recorded cassette, everything else uses the case fixtures. A
+// missing or stale cassette is a loud failure, never a silent fixture run.
+func setupCaseForTier(cfg Config, c Case) (*Stub, *Runner, string, func(), error) {
+	if cfg.Tier < 2 {
+		return setupCase(cfg, c)
+	}
+	cassetteDir := cfg.CassetteDir
+	if cassetteDir == "" {
+		cassetteDir = "conformance/cassettes"
+	}
+	path := filepath.Join(cassetteDir, c.ID+".jsonl")
+	if _, err := os.Stat(path); err != nil {
+		return nil, nil, "", func() {}, fmt.Errorf(
+			"tier %d needs a cassette at %s; record it with: conformance record --case %s --out %s",
+			cfg.Tier, path, c.ID, path)
+	}
+	stub, err := StartCassette(path, cfg.CassetteMaxAge)
+	if err != nil {
+		return nil, nil, "", func() {}, err
+	}
+	return setupCaseWithStub(cfg, c, stub)
 }

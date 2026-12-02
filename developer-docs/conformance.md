@@ -37,6 +37,8 @@ OCM_TOKEN=... RHCS_CLUSTER_ID=<real cluster> \
 go run ./conformance/cmd/conformance run --tier=4 --label-filter='day2 && critical'
 ```
 
+Tier 2 replays a recorded cassette per case, resolved as `<cassette-dir>/<case id>.jsonl` (default `conformance/cassettes`). A missing or stale cassette fails loudly with the `record` command to run — it never falls back to fixtures, because a silent fallback is how a rotted cassette passes.
+
 Tier 3 is read-only: it imports the resource, refreshes, and plans. Only changes inside a case's `drift_paths` count as drift; other churn is reported as `volatile` and does not alert.
 
 ## Adding a case
@@ -76,7 +78,9 @@ Rules:
 - intentional change → `make conformance-corpus-regen` and commit the new checksums;
 - must-stay exception → an entry in `conformance/corpus/waivers.yaml` with `path`, `ticket`, `reason`.
 
-`baseline` records the state and request log a released provider produces. `upgrade` replays that state with the candidate: `init -upgrade`, `validate`, refresh, `plan -detailed-exitcode`. Exit 0 is a pass; anything else is a break candidate, attributed as `provider-changed` (requests moved) or `drift-suspected` (requests unchanged).
+`baseline` records the state, the apply request log, and a separate refresh request log (`requests.json`, `refresh_requests.json`). Record baselines with the image (`podman run ... baseline`) so the committed states carry the same Terraform version as `build/conformance.Dockerfile`.
+
+`baseline` records the state and request log a released provider produces. `upgrade` replays that state with the candidate: `init -upgrade`, `validate`, refresh, `plan -detailed-exitcode`. Exit 0 is a pass; anything else is a break candidate, attributed by comparing the candidate's requests against the baseline's **refresh** log: `provider-changed` (reads moved) or `drift-suspected` (reads unchanged). The apply log is not used, because an upgrade replays reads only.
 
 ## Recording cassettes
 

@@ -92,6 +92,8 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 	ocmURL := fs.String("ocm-url", envOr("OCM_URL", "https://api.openshift.com"), "OCM API URL (tier 3)")
 	ocmToken := fs.String("ocm-token", os.Getenv("OCM_TOKEN"), "OCM token (tier 3)")
 	clusterID := fs.String("cluster-id", os.Getenv("RHCS_CLUSTER_ID"), "real cluster id (tier 3)")
+	cassetteDir := fs.String("cassette-dir", "conformance/cassettes", "directory of recorded cassettes (tier 2)")
+	cassetteMaxAge := fs.Duration("cassette-max-age", 30*24*time.Hour, "fail tier 2 when a cassette is older than this")
 	labelFilter := fs.String("label-filter", "", "ginkgo label filter (tier 4)")
 	ginkgoBin := fs.String("ginkgo", "", "ginkgo binary (tier 4)")
 	e2eDir := fs.String("e2e-dir", "tests/e2e", "e2e directory (tier 4)")
@@ -115,6 +117,8 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 		OutDir:          *out,
 		ProviderVersion: src.Label(),
 		TerraformBin:    *tfBin,
+		CassetteDir:     *cassetteDir,
+		CassetteMaxAge:  *cassetteMaxAge,
 		OCMURL:          *ocmURL,
 		OCMToken:        *ocmToken,
 		ClusterID:       *clusterID,
